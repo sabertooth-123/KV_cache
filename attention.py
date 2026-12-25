@@ -8,7 +8,7 @@ def scaled_dot_product_attention(Q, K, V, causal=False):
     Q: (batch, seq_len_q, d_k)
     K: (batch, seq_len_k, d_k)
     V: (batch, seq_len_k, d_v)
-    causal: mask out positions j > i (only valid when seq_len_q == seq_len_k)
+    causal: mask out future positions; queries are the last seq_len_q positions of the keys
 
     Returns:
         output: (batch, seq_len_q, d_v)
@@ -21,7 +21,7 @@ def scaled_dot_product_attention(Q, K, V, causal=False):
         seq_len_q, seq_len_k = scores.shape[-2], scores.shape[-1]
         mask = torch.triu(
             torch.ones(seq_len_q, seq_len_k, dtype=torch.bool, device=scores.device),
-            diagonal=1,
+            diagonal=1 + seq_len_k - seq_len_q,
         )
         scores = scores.masked_fill(mask, float("-inf"))
 
@@ -54,7 +54,7 @@ def scaled_dot_product_attention_gqa(Q, K, V, num_query_heads, num_kv_heads, cau
         seq_len_q, seq_len_k = scores.shape[-2], scores.shape[-1]
         mask = torch.triu(
             torch.ones(seq_len_q, seq_len_k, dtype=torch.bool, device=scores.device),
-            diagonal=1,
+            diagonal=1 + seq_len_k - seq_len_q,
         )
         scores = scores.masked_fill(mask, float("-inf"))
 

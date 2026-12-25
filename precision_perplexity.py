@@ -74,7 +74,7 @@ def evaluate_under_int8_cache(full_sequence, prompt_len):
 def quantize_int8_per_token(x: torch.Tensor):
     """x: (batch, heads, seq_len, head_dim). One scale per token (per position)."""
     scale = x.abs().amax(dim=-1, keepdim=True) / 127.0
-    scale = scale.clamp(min=1e-8)
+    scale = scale.masked_fill(scale == 0, 1.0)
     x_int8 = (x / scale).round().clamp(-128, 127).to(torch.int8)
     return x_int8, scale
 

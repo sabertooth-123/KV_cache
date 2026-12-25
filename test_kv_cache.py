@@ -139,7 +139,22 @@ def test_kv_cache_supports_gqa_shape():
     print("PASS: KVCache correctly handles (batch, num_kv_heads, seq, d_k) GQA shape")
 
 
+def test_chunked_causal_mask():
+    q, k, v = (torch.randn(1, 6, 8) for _ in range(3))
+    full, _ = scaled_dot_product_attention(q, k, v, causal=True)
+    for start in range(6):
+        chunk, _ = scaled_dot_product_attention(q[:, start:], k, v, causal=True)
+        assert torch.allclose(chunk, full[:, start:], atol=1e-5)
+
+    q, k, v = torch.randn(1, 4, 6, 8), torch.randn(1, 2, 6, 8), torch.randn(1, 2, 6, 8)
+    full, _ = scaled_dot_product_attention_gqa(q, k, v, 4, 2, causal=True)
+    chunk, _ = scaled_dot_product_attention_gqa(q[:, :, 3:], k, v, 4, 2, causal=True)
+    assert torch.allclose(chunk, full[:, :, 3:], atol=1e-5)
+    print("PASS: chunked causal mask matches full pass")
+
+
 if __name__ == "__main__":
+    test_chunked_causal_mask()
     test_cache_matches_no_cache_short_prompt()
     test_cache_matches_no_cache_longer_prompt()
     test_kv_cache_supports_gqa_shape()

@@ -1,5 +1,6 @@
 import time
 import torch
+import expand_kv  # noqa: F401
 from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"

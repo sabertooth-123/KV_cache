@@ -28,6 +28,8 @@ class StaticKVCache:
 
     def update(self, layer_idx, k_new, v_new, start_pos):
         end_pos = start_pos + k_new.shape[2]
+        if end_pos > self.k_cache[layer_idx].shape[2]:
+            raise ValueError(f"static cache overflow: {end_pos} > {self.k_cache[layer_idx].shape[2]}")
         self.k_cache[layer_idx][:, :, start_pos:end_pos, :] = k_new
         self.v_cache[layer_idx][:, :, start_pos:end_pos, :] = v_new
         return self.k_cache[layer_idx][:, :, :end_pos, :], self.v_cache[layer_idx][:, :, :end_pos, :]
