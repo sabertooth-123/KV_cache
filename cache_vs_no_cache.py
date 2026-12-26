@@ -1,26 +1,32 @@
+import argparse
 import time
 import numpy as np
 import torch
-import expand_kv  # noqa: F401
-from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
+from transformers import AutoModelForCausalLM
+from expand_kv import EXPANDED_KV, NATIVE, register_expanded_kv_attention
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 DEVICE = "cuda"
 NUM_NEW_TOKENS = 16
 NUM_TRIALS = 5
 CONTEXT_LENGTHS = [128, 256, 512, 1024,2048,4096,8192]  
-config = AutoConfig.from_pretrained(MODEL_NAME)
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=torch.float16).to(DEVICE)
-model.eval()
-print(f"attn_implementation in use: {model.config._attn_implementation!r}")
 
 
-def random_prompt(seq_len: int) -> torch.Tensor:
-    return torch.randint(low=0, high=config.vocab_size, size=(1, seq_len), device=DEVICE)
+def load_model(attn_implementation):
+    register_expanded_kv_attention()
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL_NAME, torch_dtype=torch.float16, attn_implementation=attn_implementation
+    ).to(DEVICE)
+    model.eval()
+    print(f"attn_implementation in use: {model.config._attn_implementation!r}")
+    return model
 
 
-def run_no_cache(input_ids: torch.Tensor, num_new_tokens: int):
+def random_prompt(vocab_size: int, seq_len: int) -> torch.Tensor:
+    return torch.randint(low=0, high=vocab_size, size=(1, seq_len), device=DEVICE)
+
+
+def run_no_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
     generated = input_ids.clone()
     torch.cuda.synchronize()
     t0 = time.perf_counter()
@@ -44,7 +50,7 @@ def run_no_cache(input_ids: torch.Tensor, num_new_tokens: int):
     return ttft, decode_times
 
 
-def run_with_cache(input_ids: torch.Tensor, num_new_tokens: int):
+def run_with_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
     torch.cuda.synchronize()
     t0 = time.perf_counter()
     with torch.inference_mode():
@@ -68,25 +74,26 @@ def run_with_cache(input_ids: torch.Tensor, num_new_tokens: int):
     return ttft, decode_times
 
 
-def benchmark_at_length(seq_len: int):
-    warm_prompt = random_prompt(seq_len)
-    run_no_cache(warm_prompt, 3)
-    run_with_cache(warm_prompt, 3)
+def benchmark_at_length(model, seq_len: int):
+    vocab_size = model.config.vocab_size
+    warm_prompt = random_prompt(vocab_size, seq_len)
+    run_no_cache(model, warm_prompt, 3)
+    run_with_cache(model, warm_prompt, 3)
 
     no_cache_ttft, no_cache_decode, no_cache_peak = [], [], []
     with_cache_ttft, with_cache_decode, with_cache_peak = [], [], []
 
     for _ in range(NUM_TRIALS):
-        prompt = random_prompt(seq_len)
+        prompt = random_prompt(vocab_size, seq_len)
 
         torch.cuda.reset_peak_memory_stats()
-        ttft, decode_times = run_no_cache(prompt, NUM_NEW_TOKENS)
+        ttft, decode_times = run_no_cache(model, prompt, NUM_NEW_TOKENS)
         no_cache_ttft.append(ttft)
         no_cache_decode.extend(decode_times)
         no_cache_peak.append(torch.cuda.max_memory_allocated())
 
         torch.cuda.reset_peak_memory_stats()
-        ttft, decode_times = run_with_cache(prompt, NUM_NEW_TOKENS)
+        ttft, decode_times = run_with_cache(model, prompt, NUM_NEW_TOKENS)
         with_cache_ttft.append(ttft)
         with_cache_decode.extend(decode_times)
         with_cache_peak.append(torch.cuda.max_memory_allocated())
@@ -103,9 +110,18 @@ def benchmark_at_length(seq_len: int):
     summarize("with-cache decode/token", with_cache_decode)
     print(f"  with-cache peak mem: {np.mean(with_cache_peak)/1024**2:.1f} MB")
 
-# global warm-up: stabilize CUDA context, allocator, GPU clocks before any real measurement
-_ = model(random_prompt(64), use_cache=True)
-torch.cuda.synchronize()
 
-for length in CONTEXT_LENGTHS:
-    benchmark_at_length(length)
+def main(attn_implementation=NATIVE):
+    model = load_model(attn_implementation)
+    # global warm-up: stabilize CUDA context, allocator, GPU clocks before any real measurement
+    _ = model(random_prompt(model.config.vocab_size, 64), use_cache=True)
+    torch.cuda.synchronize()
+
+    for length in CONTEXT_LENGTHS:
+        benchmark_at_length(model, length)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--attn", choices=[NATIVE, EXPANDED_KV], default=NATIVE)
+    main(parser.parse_args().attn)

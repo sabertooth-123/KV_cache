@@ -1,6 +1,6 @@
 import time
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, AutoConfig
+from transformers import AutoModelForCausalLM
 
 MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 DEVICE = "cuda"
@@ -8,17 +8,12 @@ SEQ_LEN = 4096
 NUM_NEW_TOKENS = 16
 NUM_TRIALS = 5
 
-config = AutoConfig.from_pretrained(MODEL_NAME)
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=torch.float16).to(DEVICE)
-model.eval()
+
+def random_prompt(vocab_size, seq_len):
+    return torch.randint(low=0, high=vocab_size, size=(1, seq_len), device=DEVICE)
 
 
-def random_prompt(seq_len):
-    return torch.randint(low=0, high=config.vocab_size, size=(1, seq_len), device=DEVICE)
-
-
-def run_no_cache(input_ids, num_new_tokens):
+def run_no_cache(model, input_ids, num_new_tokens):
     generated = input_ids.clone()
     torch.cuda.synchronize()
     t0 = time.perf_counter()
@@ -42,22 +37,30 @@ def run_no_cache(input_ids, num_new_tokens):
     return ttft, decode_times
 
 
-# global warm-up
-_ = model(random_prompt(64), use_cache=True)
-torch.cuda.synchronize()
+def main():
+    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=torch.float16).to(DEVICE)
+    model.eval()
 
-# warm-up AT THIS SHAPE, discarded
-run_no_cache(random_prompt(SEQ_LEN), 3)
+    # global warm-up
+    _ = model(random_prompt(model.config.vocab_size, 64), use_cache=True)
+    torch.cuda.synchronize()
 
-for trial in range(NUM_TRIALS):
-    free_before, total = torch.cuda.mem_get_info()
-    print(f"\n--- Trial {trial+1} --- free VRAM before: {free_before/1024**2:.1f} MB / {total/1024**2:.1f} MB")
+    # warm-up AT THIS SHAPE, discarded
+    run_no_cache(model, random_prompt(model.config.vocab_size, SEQ_LEN), 3)
 
-    torch.cuda.reset_peak_memory_stats()
-    prompt = random_prompt(SEQ_LEN)
-    ttft, decode_times = run_no_cache(prompt, NUM_NEW_TOKENS)
-    peak_mem = torch.cuda.max_memory_allocated()
+    for trial in range(NUM_TRIALS):
+        free_before, total = torch.cuda.mem_get_info()
+        print(f"\n--- Trial {trial+1} --- free VRAM before: {free_before/1024**2:.1f} MB / {total/1024**2:.1f} MB")
 
-    print(f"  TTFT: {ttft*1000:.2f}ms")
-    print(f"  decode times (ms): {[f'{t*1000:.1f}' for t in decode_times]}")
-    print(f"  peak mem this trial: {peak_mem/1024**2:.1f} MB")
+        torch.cuda.reset_peak_memory_stats()
+        prompt = random_prompt(model.config.vocab_size, SEQ_LEN)
+        ttft, decode_times = run_no_cache(model, prompt, NUM_NEW_TOKENS)
+        peak_mem = torch.cuda.max_memory_allocated()
+
+        print(f"  TTFT: {ttft*1000:.2f}ms")
+        print(f"  decode times (ms): {[f'{t*1000:.1f}' for t in decode_times]}")
+        print(f"  peak mem this trial: {peak_mem/1024**2:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

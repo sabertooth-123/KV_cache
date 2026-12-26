@@ -40,17 +40,22 @@ def time_attention(Q, K, V, num_kv_heads, trials=NUM_TRIALS):
     return times
 
 
-print(f"{'H_KV':>6}  {'single-layer cache':>20}  {'x24 layers':>12}  {'mean latency':>13}  {'std':>9}")
-for num_kv_heads in NUM_KV_HEADS_SWEEP:
-    Q, K, V = make_qkv(num_kv_heads)
-    single_layer_bytes = stored_cache_bytes_single_layer(num_kv_heads)
-    full_model_mb = single_layer_bytes * NUM_LAYERS / 1024**2
+def main():
+    print(f"{'H_KV':>6}  {'single-layer cache':>20}  {'x24 layers':>12}  {'mean latency':>13}  {'std':>9}")
+    for num_kv_heads in NUM_KV_HEADS_SWEEP:
+        Q, K, V = make_qkv(num_kv_heads)
+        single_layer_bytes = stored_cache_bytes_single_layer(num_kv_heads)
+        full_model_mb = single_layer_bytes * NUM_LAYERS / 1024**2
 
-    times = time_attention(Q, K, V, num_kv_heads)
-    mean_ms = sum(times) / len(times) * 1000
-    std_ms = (sum((t * 1000 - mean_ms) ** 2 for t in times) / len(times)) ** 0.5
+        times = time_attention(Q, K, V, num_kv_heads)
+        mean_ms = sum(times) / len(times) * 1000
+        std_ms = (sum((t * 1000 - mean_ms) ** 2 for t in times) / len(times)) ** 0.5
 
-    print(f"{num_kv_heads:>6}  {single_layer_bytes/1024:>17.1f}KB  {full_model_mb:>10.1f}MB  {mean_ms:>10.3f}ms  {std_ms:>7.3f}ms")
+        print(f"{num_kv_heads:>6}  {single_layer_bytes/1024:>17.1f}KB  {full_model_mb:>10.1f}MB  {mean_ms:>10.3f}ms  {std_ms:>7.3f}ms")
 
-    del Q, K, V
-    torch.cuda.empty_cache()
+        del Q, K, V
+        torch.cuda.empty_cache()
+
+
+if __name__ == "__main__":
+    main()

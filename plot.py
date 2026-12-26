@@ -19,64 +19,70 @@ cache_decode_full = cache_decode_5 + [60.30]
 cache_ttft_full = cache_ttft_5 + [1453.27]
 cache_peak_full = cache_peak_5 + [3297.8]
 
-# --- Plot 1: decode latency (the headline result) ---
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(context_lengths, no_cache_decode, marker="o", color=COLOR_NO_CACHE, label="No cache")
-ax.plot(cache_context_full, cache_decode_full, marker="o", color=COLOR_CACHE, label="With cache")
-ax.axvline(4096, color="gray", linestyle="--", linewidth=1, alpha=0.6)
-ax.text(4096, ax.get_ylim()[1] if ax.get_ylim()[1] else 500, "no-cache: exceeds practical\nVRAM here (unstable, excluded)",
-        rotation=90, va="top", ha="right", fontsize=8, color="gray")
-ax.set_xscale("log", base=2)
-ax.set_yscale("log")
-ax.set_xlabel("Context length (tokens)")
-ax.set_ylabel("Decode latency per token (ms, log scale)")
-ax.set_title("Decode Latency: No Cache vs KV Cache (Qwen2.5-0.5B-Instruct)")
-ax.legend()
-ax.grid(True, which="both", alpha=0.2)
-fig.tight_layout()
-fig.savefig("decode_latency_vs_context.png", dpi=150)
 
-# --- Plot 2: TTFT / prefill ---
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(context_lengths, no_cache_ttft, marker="o", color=COLOR_NO_CACHE, label="No cache")
-ax.plot(cache_context_full, cache_ttft_full, marker="o", color=COLOR_CACHE, label="With cache")
-ax.set_xscale("log", base=2)
-ax.set_yscale("log")
-ax.set_xlabel("Context length (tokens)")
-ax.set_ylabel("Time to first token (ms, log scale)")
-ax.set_title("Prefill (TTFT): No Cache vs KV Cache -- nearly identical, as expected")
-ax.legend()
-ax.grid(True, which="both", alpha=0.2)
-fig.tight_layout()
-fig.savefig("ttft_vs_context.png", dpi=150)
+def main():
+    # --- Plot 1: decode latency (the headline result) ---
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(context_lengths, no_cache_decode, marker="o", color=COLOR_NO_CACHE, label="No cache")
+    ax.plot(cache_context_full, cache_decode_full, marker="o", color=COLOR_CACHE, label="With cache")
+    ax.axvline(4096, color="gray", linestyle="--", linewidth=1, alpha=0.6)
+    ax.text(4096, ax.get_ylim()[1] if ax.get_ylim()[1] else 500, "no-cache: exceeds practical\nVRAM here (unstable, excluded)",
+            rotation=90, va="top", ha="right", fontsize=8, color="gray")
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.set_xlabel("Context length (tokens)")
+    ax.set_ylabel("Decode latency per token (ms, log scale)")
+    ax.set_title("Decode Latency: No Cache vs KV Cache (Qwen2.5-0.5B-Instruct)")
+    ax.legend()
+    ax.grid(True, which="both", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig("decode_latency_vs_context.png", dpi=150)
 
-# --- Plot 3: peak memory ---
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(context_lengths, no_cache_peak, marker="o", color=COLOR_NO_CACHE, label="No cache")
-ax.plot(cache_context_full, cache_peak_full, marker="o", color=COLOR_CACHE, label="With cache")
-ax.set_xscale("log", base=2)
-ax.set_xlabel("Context length (tokens)")
-ax.set_ylabel("Peak GPU memory allocated (MB)")
-ax.set_title("Peak GPU Memory vs Context Length")
-ax.legend()
-ax.grid(True, which="both", alpha=0.2)
-fig.tight_layout()
-fig.savefig("peak_memory_vs_context.png", dpi=150)
+    # --- Plot 2: TTFT / prefill ---
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(context_lengths, no_cache_ttft, marker="o", color=COLOR_NO_CACHE, label="No cache")
+    ax.plot(cache_context_full, cache_ttft_full, marker="o", color=COLOR_CACHE, label="With cache")
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.set_xlabel("Context length (tokens)")
+    ax.set_ylabel("Time to first token (ms, log scale)")
+    ax.set_title("Prefill (TTFT): No Cache vs KV Cache -- nearly identical, as expected")
+    ax.legend()
+    ax.grid(True, which="both", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig("ttft_vs_context.png", dpi=150)
 
-# --- Plot 4: throughput ---
-no_cache_throughput = [1000 / t for t in no_cache_decode]
-cache_throughput_full = [1000 / t for t in cache_decode_full]
+    # --- Plot 3: peak memory ---
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(context_lengths, no_cache_peak, marker="o", color=COLOR_NO_CACHE, label="No cache")
+    ax.plot(cache_context_full, cache_peak_full, marker="o", color=COLOR_CACHE, label="With cache")
+    ax.set_xscale("log", base=2)
+    ax.set_xlabel("Context length (tokens)")
+    ax.set_ylabel("Peak GPU memory allocated (MB)")
+    ax.set_title("Peak GPU Memory vs Context Length")
+    ax.legend()
+    ax.grid(True, which="both", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig("peak_memory_vs_context.png", dpi=150)
 
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(context_lengths, no_cache_throughput, marker="o", color=COLOR_NO_CACHE, label="No cache")
-ax.plot(cache_context_full, cache_throughput_full, marker="o", color=COLOR_CACHE, label="With cache")
-ax.set_xscale("log", base=2)
-ax.set_xlabel("Context length (tokens)")
-ax.set_ylabel("Throughput (tokens/sec)")
-ax.set_title("Decode Throughput vs Context Length")
-ax.legend()
-ax.grid(True, which="both", alpha=0.2)
-fig.tight_layout()
-fig.savefig("throughput_vs_context.png", dpi=150)
+    # --- Plot 4: throughput ---
+    no_cache_throughput = [1000 / t for t in no_cache_decode]
+    cache_throughput_full = [1000 / t for t in cache_decode_full]
 
-plt.show()
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(context_lengths, no_cache_throughput, marker="o", color=COLOR_NO_CACHE, label="No cache")
+    ax.plot(cache_context_full, cache_throughput_full, marker="o", color=COLOR_CACHE, label="With cache")
+    ax.set_xscale("log", base=2)
+    ax.set_xlabel("Context length (tokens)")
+    ax.set_ylabel("Throughput (tokens/sec)")
+    ax.set_title("Decode Throughput vs Context Length")
+    ax.legend()
+    ax.grid(True, which="both", alpha=0.2)
+    fig.tight_layout()
+    fig.savefig("throughput_vs_context.png", dpi=150)
+
+    plt.show()
+
+
+if __name__ == "__main__":
+    main()

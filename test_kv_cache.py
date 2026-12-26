@@ -24,6 +24,8 @@ def to_logits(attn_out):
 
 def generate_no_cache(prompt_ids: torch.Tensor, num_new_tokens: int):
     """Full recompute every step. prompt_ids: (batch, prompt_len) long tensor."""
+    if num_new_tokens < 0:
+        raise ValueError(f"num_new_tokens must be non-negative, got {num_new_tokens}")
     ids = prompt_ids.clone()
     all_step_logits = []
     for _ in range(num_new_tokens):
@@ -39,9 +41,13 @@ def generate_no_cache(prompt_ids: torch.Tensor, num_new_tokens: int):
 
 
 def generate_with_cache(prompt_ids: torch.Tensor, num_new_tokens: int):
+    if num_new_tokens < 0:
+        raise ValueError(f"num_new_tokens must be non-negative, got {num_new_tokens}")
     cache = KVCache(num_layers=1)
     ids = prompt_ids.clone()
     all_step_logits = []
+    if num_new_tokens == 0:
+        return ids, all_step_logits
 
     # prefill
     emb = EMBED[prompt_ids]

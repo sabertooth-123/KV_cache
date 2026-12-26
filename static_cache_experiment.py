@@ -27,12 +27,30 @@ class StaticKVCache:
         ]
 
     def update(self, layer_idx, k_new, v_new, start_pos):
+        # Check everything before writing, so a rejected update leaves the cache untouched.
+        if not 0 <= layer_idx < len(self.k_cache):
+            raise IndexError(f"layer_idx {layer_idx} out of range for {len(self.k_cache)} layers")
+        cache = self.k_cache[layer_idx]
+        batch, num_kv_heads, max_seq_len, head_dim = cache.shape
+        for name, new in (("k_new", k_new), ("v_new", v_new)):
+            if new.dim() != 4 or (new.shape[0], new.shape[1], new.shape[3]) != (batch, num_kv_heads, head_dim):
+                raise ValueError(
+                    f"{name} has shape {tuple(new.shape)}, expected ({batch}, {num_kv_heads}, seq, {head_dim})"
+                )
+            if new.dtype != cache.dtype or new.device != cache.device:
+                raise ValueError(f"{name} is {new.dtype} on {new.device}, cache is {cache.dtype} on {cache.device}")
+        if k_new.shape != v_new.shape:
+            raise ValueError(f"k_new {tuple(k_new.shape)} and v_new {tuple(v_new.shape)} differ in length")
         end_pos = start_pos + k_new.shape[2]
-        if end_pos > self.k_cache[layer_idx].shape[2]:
-            raise ValueError(f"static cache overflow: {end_pos} > {self.k_cache[layer_idx].shape[2]}")
+        if start_pos < 0:
+            raise ValueError(f"start_pos must be non-negative, got {start_pos}")
+        if end_pos > max_seq_len:
+            raise ValueError(f"static cache overflow: {end_pos} > {max_seq_len}")
+
         self.k_cache[layer_idx][:, :, start_pos:end_pos, :] = k_new
         self.v_cache[layer_idx][:, :, start_pos:end_pos, :] = v_new
         return self.k_cache[layer_idx][:, :, :end_pos, :], self.v_cache[layer_idx][:, :, :end_pos, :]
+
 
 def time_dynamic_cache(num_steps):
     cache = KVCache(num_layers=NUM_LAYERS)
@@ -68,12 +86,6 @@ def time_static_cache(num_steps):
 
 NUM_STEPS = 2000  # need many steps to see the per-step growth clearly
 
-_ = time_dynamic_cache(20)   # warm-up, discarded
-_ = time_static_cache(20)
-
-dynamic_times = time_dynamic_cache(NUM_STEPS)
-static_times = time_static_cache(NUM_STEPS)
-
 
 def summarize(name, times):
     early = sum(times[:50]) / 50 * 1000
@@ -82,5 +94,16 @@ def summarize(name, times):
     print(f"{name}: early-step mean={early:.4f}ms  late-step mean={late:.4f}ms  total over {len(times)} steps={total_ms:.2f}ms")
 
 
-summarize("Dynamic (torch.cat)", dynamic_times)
-summarize("Static (pre-allocated)", static_times)
+def main():
+    _ = time_dynamic_cache(20)   # warm-up, discarded
+    _ = time_static_cache(20)
+
+    dynamic_times = time_dynamic_cache(NUM_STEPS)
+    static_times = time_static_cache(NUM_STEPS)
+
+    summarize("Dynamic (torch.cat)", dynamic_times)
+    summarize("Static (pre-allocated)", static_times)
+
+
+if __name__ == "__main__":
+    main()
