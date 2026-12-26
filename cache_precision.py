@@ -12,8 +12,9 @@ NUM_TRIALS = 10
 
 
 def time_call(fn, trials=NUM_TRIALS):
-    for _ in range(3):  # warm-up, discarded
-        fn()
+    with torch.inference_mode():
+        for _ in range(3):  # warm-up, discarded
+            fn()
     torch.cuda.synchronize()
     times = []
     with torch.inference_mode():

@@ -76,6 +76,41 @@ def test_layers_are_independent(cache):
     assert changed == [False, True, False] * 2  # K layers, then V layers
 
 
+FRESH_K, FRESH_V = kv(3, seed=7)
+OVERLAPS = {  # each writes positions 1-3 of layer 0
+    "V overlaps V cache": lambda k, v: (FRESH_K, v[:, :, 0:3]),
+    "K overlaps K cache": lambda k, v: (k[:, :, 0:3], FRESH_V),
+    "V is a view of K cache": lambda k, v: (FRESH_K, k[:, :, 0:3]),
+    "K is a view of V cache": lambda k, v: (v[:, :, 0:3], FRESH_V),
+    "K and V swapped in place": lambda k, v: (v[:, :, 1:4], k[:, :, 1:4]),
+}
+
+
+@pytest.mark.parametrize("make_inputs", OVERLAPS.values(), ids=OVERLAPS.keys())
+def test_inputs_that_alias_the_cache_are_written_correctly(cache, make_inputs):
+    before = snapshot(cache)
+    pointers = [t.data_ptr() for t in cache.k_cache + cache.v_cache]
+    k_new, v_new = make_inputs(cache.k_cache[0], cache.v_cache[0])
+    expected = [t.clone() for t in before]
+    expected[0][:, :, 1:4], expected[LAYERS][:, :, 1:4] = k_new.clone(), v_new.clone()
+    cache.update(0, k_new, v_new, 1)
+    assert all(torch.equal(a, b) for a, b in zip(expected, snapshot(cache), strict=True))
+    assert [t.data_ptr() for t in cache.k_cache + cache.v_cache] == pointers  # still in place
+
+
+def test_rejected_aliasing_update_changes_nothing(cache):
+    before = snapshot(cache)
+    with pytest.raises(ValueError, match="overflow"):
+        cache.update(0, cache.v_cache[0][:, :, 0:3], cache.k_cache[0][:, :, 0:3], 4)
+    assert all(torch.equal(a, b) for a, b in zip(before, snapshot(cache), strict=True))
+
+
+def test_ordinary_updates_are_not_cloned(cache, monkeypatch):
+    monkeypatch.setattr(torch.Tensor, "clone", lambda *a, **k: pytest.fail("cloned an ordinary input"))
+    cache.update(0, K, V, 4)
+    cache.update(0, *(t[1][:, :, 0:1] for t in (cache.k_cache, cache.v_cache)), 5)  # another layer's storage is safe
+
+
 @pytest.mark.parametrize("sizes", [[6], [1] * 6, [3, 1, 2]], ids=str)
 def test_static_and_dynamic_caches_agree(sizes):
     static = StaticKVCache(LAYERS, BATCH, HEADS, CAPACITY, DIM, torch.float32, "cpu")

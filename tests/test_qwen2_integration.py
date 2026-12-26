@@ -1,4 +1,6 @@
 """Tiny randomly initialised Qwen2 models. Nothing is downloaded."""
+import weakref
+
 import pytest
 import torch
 import torch.nn.functional as F
@@ -9,6 +11,7 @@ from transformers import Qwen2Config, Qwen2ForCausalLM
 import batch_scaling
 import cache_vs_no_cache
 import context_scaling
+import diagnose_4096
 from expand_kv import EXPANDED_KV, NATIVE, register_expanded_kv_attention
 
 VOCAB, SEQ = 64, 10
@@ -102,3 +105,61 @@ def test_benchmarks_run_the_selected_attention(script, attn, expected, sdpa_call
     script.run_with_cache(model, torch.randint(0, VOCAB, (1, 6)), 3)
     # 2 layers x (prefill + 2 decode steps). Prefill has no mask, so native uses GQA mode throughout.
     assert sdpa_calls == [expected] * 6
+
+
+BENCHMARKS = [
+    (batch_scaling, {"BATCH_SIZES": [1, 2], "SEQ_LEN": 8, "NUM_TRIALS": 2}, (NATIVE,)),
+    (cache_vs_no_cache, {"CONTEXT_LENGTHS": [8], "NUM_TRIALS": 2}, (NATIVE,)),
+    (context_scaling, {"CONTEXT_LENGTHS": [8, 12]}, (EXPANDED_KV,)),
+    (diagnose_4096, {"SEQ_LEN": 8, "NUM_TRIALS": 2}, ()),
+]
+
+
+@pytest.mark.parametrize("script,sizes,args", BENCHMARKS, ids=[b[0].__name__ for b in BENCHMARKS])
+def test_nothing_from_warm_up_survives_into_measurements(script, sizes, args, tmp_path, monkeypatch):
+    """Runs the whole benchmark on CPU with a tiny model and a stand-in for torch.cuda."""
+    Qwen2ForCausalLM(tiny_config()).save_pretrained(tmp_path)
+    for name, value in {"MODEL_NAME": str(tmp_path), "DEVICE": "cpu", "NUM_NEW_TOKENS": 3, **sizes}.items():
+        monkeypatch.setattr(script, name, value)
+
+    outputs, unsynced, resets = [], [], []
+    forward = Qwen2ForCausalLM.forward
+
+    def checked_forward(self, *a, **k):
+        assert torch.is_inference_mode_enabled() and not self.training
+        out = forward(self, *a, **k)
+        outputs.append(weakref.ref(out.logits))
+        unsynced.append(1)
+        return out
+
+    def reset():
+        assert outputs, "no warm-up ran before measuring"
+        assert not unsynced, "peak memory reset before synchronizing"
+        assert all(ref() is None for ref in outputs), "an earlier output is still alive"
+        resets.append(1)
+
+    monkeypatch.setattr(Qwen2ForCausalLM, "forward", checked_forward)
+    monkeypatch.setattr(torch.cuda, "synchronize", unsynced.clear)
+    monkeypatch.setattr(torch.cuda, "reset_peak_memory_stats", reset)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr(torch.cuda, "max_memory_allocated", lambda: 0)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (0, 0))
+    script.main(*args)
+    assert len(resets) >= 2
+
+
+@pytest.mark.parametrize("script", [cache_vs_no_cache, diagnose_4096], ids=lambda m: m.__name__)
+def test_no_cache_decoding_releases_the_previous_logits(script, monkeypatch):
+    model = Qwen2ForCausalLM(tiny_config()).eval()
+    outputs, forward = [], Qwen2ForCausalLM.forward
+
+    def checked_forward(self, *a, **k):
+        assert all(ref() is None for ref in outputs), "previous logits are still alive"
+        out = forward(self, *a, **k)
+        outputs.append(weakref.ref(out.logits))
+        return out
+
+    monkeypatch.setattr(Qwen2ForCausalLM, "forward", checked_forward)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+    _, decode_times = script.run_no_cache(model, torch.randint(0, VOCAB, (1, 6)), 4)
+    assert len(outputs) == 4 and len(decode_times) == 3

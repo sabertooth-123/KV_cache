@@ -25,8 +25,9 @@ def stored_cache_bytes_single_layer(num_kv_heads):
 
 
 def time_attention(Q, K, V, num_kv_heads, trials=NUM_TRIALS):
-    for _ in range(3):  # warm-up, discarded
-        _ = scaled_dot_product_attention_gqa(Q, K, V, NUM_QUERY_HEADS, num_kv_heads, causal=True)
+    with torch.inference_mode():
+        for _ in range(3):  # warm-up, discarded
+            _ = scaled_dot_product_attention_gqa(Q, K, V, NUM_QUERY_HEADS, num_kv_heads, causal=True)
     torch.cuda.synchronize()
 
     times = []

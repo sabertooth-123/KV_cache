@@ -27,6 +27,7 @@ def run_no_cache(model, input_ids, num_new_tokens):
     decode_times = []
     with torch.inference_mode():
         for _ in range(num_new_tokens - 1):
+            del outputs  # otherwise the last step's full logits count towards this step's peak
             torch.cuda.synchronize()
             t0 = time.perf_counter()
             outputs = model(generated, use_cache=False)
@@ -42,7 +43,8 @@ def main():
     model.eval()
 
     # global warm-up
-    _ = model(random_prompt(model.config.vocab_size, 64), use_cache=True)
+    with torch.inference_mode():  # the output is not kept
+        model(random_prompt(model.config.vocab_size, 64), use_cache=True)
     torch.cuda.synchronize()
 
     # warm-up AT THIS SHAPE, discarded
@@ -52,6 +54,7 @@ def main():
         free_before, total = torch.cuda.mem_get_info()
         print(f"\n--- Trial {trial+1} --- free VRAM before: {free_before/1024**2:.1f} MB / {total/1024**2:.1f} MB")
 
+        torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
         prompt = random_prompt(model.config.vocab_size, SEQ_LEN)
         ttft, decode_times = run_no_cache(model, prompt, NUM_NEW_TOKENS)

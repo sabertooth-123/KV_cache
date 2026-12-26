@@ -47,6 +47,14 @@ class StaticKVCache:
         if end_pos > max_seq_len:
             raise ValueError(f"static cache overflow: {end_pos} > {max_seq_len}")
 
+        # Inputs that are views of this layer's cache could be changed by the writes below, so copy
+        # those inputs (never the cache) first. Ordinary inputs only pay for the pointer check.
+        cache_ptrs = {c[layer_idx].untyped_storage().data_ptr() for c in (self.k_cache, self.v_cache)}
+        if k_new.untyped_storage().data_ptr() in cache_ptrs:
+            k_new = k_new.clone()
+        if v_new.untyped_storage().data_ptr() in cache_ptrs:
+            v_new = v_new.clone()
+
         self.k_cache[layer_idx][:, :, start_pos:end_pos, :] = k_new
         self.v_cache[layer_idx][:, :, start_pos:end_pos, :] = v_new
         return self.k_cache[layer_idx][:, :, :end_pos, :], self.v_cache[layer_idx][:, :, :end_pos, :]

@@ -52,7 +52,8 @@ def run_with_cache(model, input_ids, num_new_tokens):
 
 def main(attn_implementation=NATIVE):
     model = load_model(attn_implementation)
-    _ = model(torch.randint(0, model.config.vocab_size, (1, 64), device=DEVICE), use_cache=True)
+    with torch.inference_mode():  # warm-up; the output is not kept
+        model(torch.randint(0, model.config.vocab_size, (1, 64), device=DEVICE), use_cache=True)
     torch.cuda.synchronize()
 
     print(f"{'batch':>6}  {'peak mem':>10}  {'decode/step':>13}  {'std':>9}  {'aggregate tok/s':>16}")
@@ -60,11 +61,13 @@ def main(attn_implementation=NATIVE):
         try:
             warm_prompt = random_prompt(model.config.vocab_size, batch_size, SEQ_LEN)
             run_with_cache(model, warm_prompt, 3)
+            del warm_prompt
 
             decode_all = []
             peak_mems = []
             for _ in range(NUM_TRIALS):
                 prompt = random_prompt(model.config.vocab_size, batch_size, SEQ_LEN)
+                torch.cuda.synchronize()
                 torch.cuda.reset_peak_memory_stats()
                 ttft, decode_times = run_with_cache(model, prompt, NUM_NEW_TOKENS)
                 decode_all.extend(decode_times)

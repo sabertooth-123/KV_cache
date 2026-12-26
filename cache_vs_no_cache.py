@@ -40,6 +40,7 @@ def run_no_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
     decode_times = []
     with torch.inference_mode():
         for _ in range(num_new_tokens - 1):
+            del outputs  # otherwise the last step's full logits count towards this step's peak
             torch.cuda.synchronize()
             t0 = time.perf_counter()
             outputs = model(generated, use_cache=False)
@@ -79,6 +80,7 @@ def benchmark_at_length(model, seq_len: int):
     warm_prompt = random_prompt(vocab_size, seq_len)
     run_no_cache(model, warm_prompt, 3)
     run_with_cache(model, warm_prompt, 3)
+    del warm_prompt
 
     no_cache_ttft, no_cache_decode, no_cache_peak = [], [], []
     with_cache_ttft, with_cache_decode, with_cache_peak = [], [], []
@@ -86,12 +88,14 @@ def benchmark_at_length(model, seq_len: int):
     for _ in range(NUM_TRIALS):
         prompt = random_prompt(vocab_size, seq_len)
 
+        torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
         ttft, decode_times = run_no_cache(model, prompt, NUM_NEW_TOKENS)
         no_cache_ttft.append(ttft)
         no_cache_decode.extend(decode_times)
         no_cache_peak.append(torch.cuda.max_memory_allocated())
 
+        torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
         ttft, decode_times = run_with_cache(model, prompt, NUM_NEW_TOKENS)
         with_cache_ttft.append(ttft)
@@ -114,7 +118,8 @@ def benchmark_at_length(model, seq_len: int):
 def main(attn_implementation=NATIVE):
     model = load_model(attn_implementation)
     # global warm-up: stabilize CUDA context, allocator, GPU clocks before any real measurement
-    _ = model(random_prompt(model.config.vocab_size, 64), use_cache=True)
+    with torch.inference_mode():  # the output is not kept
+        model(random_prompt(model.config.vocab_size, 64), use_cache=True)
     torch.cuda.synchronize()
 
     for length in CONTEXT_LENGTHS:

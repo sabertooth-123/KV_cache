@@ -38,12 +38,14 @@ def run_with_cache(model, input_ids, num_new_tokens):
 
 def main(attn_implementation=NATIVE):
     model = load_model(attn_implementation)
-    _ = model(torch.randint(0, model.config.vocab_size, (1, 64), device=DEVICE), use_cache=True)
+    with torch.inference_mode():  # warm-up; the output is not kept
+        model(torch.randint(0, model.config.vocab_size, (1, 64), device=DEVICE), use_cache=True)
     torch.cuda.synchronize()
 
     print(f"{'context':>8}  {'predicted cache-only':>20}  {'prefill logits':>16}  {'actual peak':>14}")
     for seq_len in CONTEXT_LENGTHS:
         try:
+            torch.cuda.synchronize()
             torch.cuda.empty_cache()  # avoid reserved-memory buildup accumulating across shapes
             torch.cuda.reset_peak_memory_stats()
             prompt = random_prompt(model.config.vocab_size, seq_len)
