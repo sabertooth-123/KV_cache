@@ -1,4 +1,12 @@
+"""HISTORICAL: draws the September 2026 figures from hardcoded early measurements.
+
+The current figures come from final_report.py, which reads the CSVs in results/final_gpu_v1/.
+"""
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+
+OUT = Path(__file__).resolve().parent / "results" / "historical"
 
 COLOR_CACHE = "#0072B2"     # blue -- with cache
 COLOR_NO_CACHE = "#D55E00"  # vermillion -- no cache
@@ -36,7 +44,7 @@ def main():
     ax.legend()
     ax.grid(True, which="both", alpha=0.2)
     fig.tight_layout()
-    fig.savefig("decode_latency_vs_context.png", dpi=150)
+    fig.savefig(OUT / "decode_latency_vs_context.png", dpi=150)
 
     # --- Plot 2: TTFT / prefill ---
     fig, ax = plt.subplots(figsize=(7, 5))
@@ -50,7 +58,7 @@ def main():
     ax.legend()
     ax.grid(True, which="both", alpha=0.2)
     fig.tight_layout()
-    fig.savefig("ttft_vs_context.png", dpi=150)
+    fig.savefig(OUT / "ttft_vs_context.png", dpi=150)
 
     # --- Plot 3: peak memory ---
     fig, ax = plt.subplots(figsize=(7, 5))
@@ -63,7 +71,7 @@ def main():
     ax.legend()
     ax.grid(True, which="both", alpha=0.2)
     fig.tight_layout()
-    fig.savefig("peak_memory_vs_context.png", dpi=150)
+    fig.savefig(OUT / "peak_memory_vs_context.png", dpi=150)
 
     # --- Plot 4: throughput ---
     no_cache_throughput = [1000 / t for t in no_cache_decode]
@@ -79,7 +87,7 @@ def main():
     ax.legend()
     ax.grid(True, which="both", alpha=0.2)
     fig.tight_layout()
-    fig.savefig("throughput_vs_context.png", dpi=150)
+    fig.savefig(OUT / "throughput_vs_context.png", dpi=150)
 
     plt.show()
 

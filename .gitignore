@@ -1,6 +1,28 @@
+# Virtual environments
 venv/
+.venv/
+
+# Python caches
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Secrets, logs and temporary files
 .env
-results/raw/
 *.log
+*.tmp
+results/raw/
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local model weights
+models/
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
