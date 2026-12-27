@@ -39,6 +39,25 @@ def test_random_inputs(quantize, dtype, magnitude, seed, check_close):
     check_round_trip(x.to(dtype), quantize, check_close)
 
 
+@ALL_DTYPES
+def test_largest_value_maps_to_127_per_tensor(dtype):
+    x = torch.randn(1, 2, 3, 8, generator=torch.Generator().manual_seed(0)).clamp(-3, 3).to(dtype)
+    x[0, 1, 2, 5] = -10.0
+    x_int8, _ = quantize_int8(x)
+    assert x_int8[0, 1, 2, 5] == -127
+    assert (x_int8.int().abs() == 127).sum() == 1  # nothing else reaches the limit
+
+
+@ALL_DTYPES
+def test_largest_value_maps_to_127_per_token(dtype):
+    x = torch.randn(1, 2, 3, 8, generator=torch.Generator().manual_seed(0)).clamp(-3, 3)
+    x[..., 5] = torch.tensor([[10.0, -10.0, 10.0], [-10.0, 10.0, -10.0]])
+    x = x * torch.tensor([0.01, 1.0, 100.0]).view(3, 1)  # every token has its own magnitude
+    x_int8, _ = quantize_int8_per_token(x.to(dtype))
+    assert x_int8[0, :, :, 5].tolist() == [[127, -127, 127], [-127, 127, -127]]
+    assert ((x_int8.int().abs() == 127).sum(dim=-1) == 1).all()
+
+
 @BOTH
 @ALL_DTYPES
 def test_all_zero(quantize, dtype):

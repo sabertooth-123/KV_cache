@@ -1,8 +1,10 @@
 """Opt-in attention that expands compact GQA/MQA keys and values to the query-head count.
 
-PyTorch 2.6's fused SDPA kernels need equal head counts; otherwise it falls back to the math
-kernel, which builds the full S x S attention matrix. Expansion avoids that, but allocates
-temporary K,V copies, so measure memory rather than assuming it always wins.
+On CUDA, PyTorch 2.6 supports GQA (unequal head counts) in Flash Attention and in the math backend,
+which builds the full S x S attention matrix. Builds without Flash Attention, such as the Windows
+build used for this project's benchmarks, are left with the math backend. Expansion gives equal head
+counts, so other kernels can be used, but it allocates temporary K,V copies, so measure memory rather
+than assuming it always wins.
 
 Importing this module changes nothing. Either call the helper directly, or call
 register_expanded_kv_attention() and load a model with attn_implementation=EXPANDED_KV.

@@ -33,7 +33,8 @@ new algorithm.
 | INT8 cache, one scale per token | 1.882x smaller, including FP32 scales |
 | Cached and uncached tokens identical | 58 of 60 paired trials |
 
-Speedups are the mean of five paired ratios. "Native" and "expanded-KV" are two ways of running the
+Speedups are the mean of five paired ratios, measured against my own uncached baseline, which does some
+avoidable work (see [Limitations](#limitations)). "Native" and "expanded-KV" are two ways of running the
 same attention, explained under [Implementation](#implementation).
 
 **The largest speedup is not the fastest setup.** At 2,048 tokens native attention shows the larger
@@ -57,11 +58,15 @@ uncached run reserved more memory than the GPU had free.
 | Expanded-KV attention | [`expand_kv.py`](expand_kv.py) | Opt-in attention for Transformers models |
 | Memory formula | [`memory.py`](memory.py) | Predicts KV cache size |
 
-**Native or expanded-KV.** Qwen2.5-0.5B uses GQA: 14 query heads share 2 KV heads. PyTorch 2.6's fused
-attention kernels need equal head counts. With native GQA, PyTorch falls back to a kernel that builds
-the full attention matrix. Expanded-KV repeats the KV heads first, so the fused kernels can be used. The
-stored cache stays at 2 heads. Each model selects its attention explicitly, and nothing is patched
-globally.
+**Native or expanded-KV.** Qwen2.5-0.5B uses GQA: 14 query heads share 2 KV heads. On CUDA,
+PyTorch 2.6 supports GQA directly in Flash Attention and in its math backend. The Windows build I used
+does not include Flash Attention, which leaves the math backend for native GQA, and that builds the full
+attention matrix. Expanded-KV repeats the KV heads first, so kernels that need equal head counts can be
+used too. The stored cache stays at 2 heads. Each model selects its attention explicitly, and nothing is
+patched globally.
+
+This comes from PyTorch's documentation and a check of my build. I did not profile which kernel ran. A
+build with Flash Attention may give different native results.
 
 ```mermaid
 flowchart LR
@@ -110,6 +115,8 @@ position. Generation only needs the last position.
 
 - **Timing:** I call `torch.cuda.synchronize()` before starting and stopping each timer. Decode latency
   is the average time per token after the first, so prefill is excluded.
+- **Uncached baseline:** each step runs the whole sequence and computes vocabulary logits at every
+  position, although only the last one is needed.
 - **Pairing:** cached and uncached runs use the same prompt, and their order alternates between trials.
 - **Memory:** peak allocated memory comes from a separate pass that starts with an empty allocator cache.
 - **Units:** MB in the figures and CSV files means MiB (1,024² bytes).
@@ -221,13 +228,14 @@ benchmark.
 
 ## Correctness and testing
 
-**511 automated tests pass on the CPU.** They need no GPU and no model download. They cover:
+**518 automated tests pass on the CPU.** They need no GPU and no model download. They cover:
 
 - **Attention:** compared with PyTorch's own attention in FP64, for MHA, GQA and MQA with several head
   counts, batch sizes 1 and 3, and FP32, FP16 and BF16.
 - **Caching:** cached results match full recomputation, for prefill, single tokens and uneven chunks.
 - **Cache updates:** overflow, wrong shapes and simulated allocation failures leave the cache unchanged.
-- **INT8:** all-zero, very small and very large values.
+- **INT8:** all-zero, very small and very large values, and the largest value mapping to ±127.
+- **Memory formula:** the 96 MiB example above, checked against a fixed number.
 - **Transformers integration:** small, randomly initialized Qwen2 models.
 - **Imports:** importing a module never starts work or changes PyTorch.
 
@@ -239,6 +247,10 @@ uncached decoding always give the same tokens.
 ## Limitations
 
 - I tested one laptop GPU and one small model, with random-token prompts.
+- My uncached baseline computes logits it does not need. An optimized version would compute only the last
+  position. The speedups are real measurements against my baseline, but I have not measured the speedup
+  against an optimized one, and it would probably be smaller.
+- The native-attention results come from a PyTorch build without Flash Attention.
 - The GPU reached 90 °C and slowed down during parts of the run, although I let it cool between
   configurations.
 - Three native-attention configurations needed more memory than was free: uncached at 4,096 tokens,
@@ -247,11 +259,13 @@ uncached decoding always give the same tokens.
 - INT8 quality comes from one short example.
 - The synthetic attention results don't show end-to-end speedups.
 - The static cache timings include Python overhead from my implementation.
-- I did not profile the hardware, so I don't claim which part of it is the bottleneck.
+- The type of CPU core changed the measured decode latency, which is why I pinned the run. I did not
+  profile the hardware, so I have not established the exact bottleneck.
 
 ## Reproducibility
 
-You need Python 3.12 or newer. The tests and figures don't need a GPU.
+Use Python 3.12, the version I tested. The pinned PyTorch and NumPy also have Python 3.13 packages, but I
+haven't tested them. Python 3.14 won't work, because PyTorch 2.6.0 has no package for it. The tests and figures don't need a GPU.
 
 ```bash
 git clone https://github.com/sabertooth-123/KV_cache.git
@@ -265,7 +279,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python -m pytest                 # all 511 tests
+python -m pytest                 # all 518 tests
 python test_kv_cache.py          # the original correctness tests only
 python final_report.py           # statistics, tables and figures from the saved CSV files
 ```

@@ -42,6 +42,7 @@ alternates. The KV-head order rotates, so every count runs once in each position
 |---|---|
 | Time to first token (`ttft_ms`) | Prefill plus choosing the first token |
 | Decode latency (`decode_ms`) | Average time per step after the first token, including choosing the token |
+| Uncached decoding | Every step runs the whole sequence and computes logits at every position, then uses only the last |
 | Speedup | Uncached divided by cached decode latency for the same prompt, then averaged over five trials |
 | Aggregate throughput | Batch size divided by mean decode latency. Prefill is excluded |
 | Peak allocated | Most memory held by PyTorch tensors at once |
@@ -59,11 +60,21 @@ latencies.
 
 ## Things to know before using the numbers
 
+- **Uncached baseline.** Its forward passes compute vocabulary logits at every position, although only the
+  last is needed. An optimized version could skip this, for example with `logits_to_keep=1` in Transformers.
+  A cached decode step has only one position, so it has no such extra work. The recorded speedups are
+  measured against the baseline as implemented. The speedup against an optimized one was not measured.
+- **Attention kernels.** On CUDA, PyTorch 2.6 supports GQA in Flash Attention and in the math backend. The
+  Windows build used here does not include Flash Attention:
+  `torch.backends.cuda.is_flash_attention_available()` returns `False`. The native results may not carry
+  over to builds that have it. No profiler was used to record which kernel ran.
 - **Memory pressure.** Three native-attention configurations have `exceeds_vram` set: uncached at 4,096
   tokens, batch 32, and 8,192 tokens. They finished without an error, and Windows appears to have used
   system memory. Their memory values are what PyTorch reported, but their timings are not normal GPU speeds.
 - **CPU cores.** A cached decode step took about 20 ms on this CPU's performance cores and 46 ms on its
-  efficiency cores, so the run was pinned to the performance cores.
+  efficiency cores, so the run was pinned to the performance cores. This shows that core selection affects
+  decode latency. The recorded summary and `final_benchmarks.py` call decoding CPU-limited, but no profiling
+  was done, so the exact hardware bottleneck is not established.
 - **Heat.** The GPU reached 90 °C. In [gpu_telemetry.csv](../results/final_gpu_v1/gpu_telemetry.csv), 120
   of 673 samples report thermal slowdown.
 - **Two parts.** The run was paused during the context benchmark and continued about nine hours later with the

@@ -10,7 +10,7 @@ original environment, checking the recorded results, and running the benchmarks 
 | GPU | NVIDIA GeForce RTX 4060 Laptop, 8,188 MiB, driver 610.62 |
 | CPU | Intel Core i7-13650HX, pinned to logical CPUs 0–11 |
 | System | Windows 11 (10.0.26300), plugged in, High Performance power plan |
-| Python | 3.12.3 |
+| Python | 3.12.3. Other versions are untested; PyTorch 2.6.0 has no Python 3.14 package |
 | PyTorch | 2.6.0+cu124 (CUDA 12.4) |
 | Transformers | 5.17.0 |
 | Other packages | huggingface_hub 1.32.0, NumPy 2.5.3, Matplotlib 3.11.2, pytest 9.2.0 |
@@ -71,5 +71,6 @@ the model and the settings.
 ## Source hashes
 
 `environment.json` stores SHA-256 hashes of the scripts at the time of the run. They were taken from Windows
-files with CRLF line endings, so a Linux or macOS checkout gives different hashes. Two scripts changed later:
-`final_report.py` (figure layout and report checks) and `plot.py` (output folder). Neither takes measurements.
+files with CRLF line endings, so a Linux or macOS checkout gives different hashes. Three files changed later:
+`final_report.py` (figure layout and report checks), `plot.py` (output folder) and `expand_kv.py` (docstring
+only). None of these changes affects a measurement.
