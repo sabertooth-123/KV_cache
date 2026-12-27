@@ -40,6 +40,7 @@ def run_with_cache(model, input_ids, num_new_tokens):
     next_input = next_id
     with torch.inference_mode():
         for _ in range(num_new_tokens - 1):
+            del outputs  # keep only the KV cache; the last step's logits would count towards the peak
             torch.cuda.synchronize()
             t0 = time.perf_counter()
             outputs = model(next_input, past_key_values=past, use_cache=True)

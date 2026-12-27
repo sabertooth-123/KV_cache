@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = [
     "attention", "batch_scaling", "cache_precision", "cache_vs_no_cache", "context_scaling", "diagnose_4096",
-    "expand_kv", "inspect_cache", "kv_cache", "mech_interp_kv", "memory", "mha_gqa_mqa", "plot",
+    "expand_kv", "final_benchmarks", "final_report", "inspect_cache", "kv_cache", "mech_interp_kv", "memory", "mha_gqa_mqa", "plot",
     "precision_perplexity", "quantization", "static_cache_experiment", "test_kv_cache", "verify_memory",
 ]
 

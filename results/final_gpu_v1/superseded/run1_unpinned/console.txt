@@ -1,0 +1,69 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights:  19%|█▊        | 54/290 [00:00<00:00, 519.75it/s]Loading weights:  37%|███▋      | 106/290 [00:00<00:00, 387.81it/s]Loading weights:  51%|█████     | 147/290 [00:00<00:00, 325.26it/s]Loading weights:  63%|██████▎   | 182/290 [00:00<00:00, 307.38it/s]Loading weights:  74%|███████▍  | 215/290 [00:00<00:00, 304.98it/s]Loading weights:  85%|████████▍ | 246/290 [00:00<00:00, 280.86it/s]Loading weights:  96%|█████████▌| 277/290 [00:00<00:00, 278.25it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 319.17it/s]
+attn_implementation in use: 'sdpa'
+== A 01:45:47
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 128, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 128, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 256, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 256, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 512, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 1024, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 1024, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 2048, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 2048, 'batch': 1} ok
+   cache_vs_no_cache {'attention': 'sdpa_expanded_kv', 'context': 4096, 'batch': 1} ok
+   {'attention': 'sdpa', 'context': 4096, 'batch': 1}: more memory than free VRAM, larger sizes skipped
+   cache_vs_no_cache {'attention': 'sdpa', 'context': 4096, 'batch': 1} ok
+   2 of 60 cached/uncached pairs differ
+== D 01:52:17
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 1} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 1} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 2} ok
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 2} ok
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 4} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 4} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 8} ok
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 8} ok
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 16} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 16} ok
+   batch_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 32} ok
+   {'attention': 'sdpa', 'context': 512, 'batch': 32}: more memory than free VRAM, larger sizes skipped
+   batch_scaling {'attention': 'sdpa', 'context': 512, 'batch': 32} ok
+== E 01:54:07
+   context_scaling {'attention': 'sdpa', 'context': 128, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 128, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 256, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 256, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 512, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 512, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 1024, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 1024, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 2048, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 2048, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 4096, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 4096, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa', 'context': 6144, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 6144, 'batch': 1} ok
+   context_scaling {'attention': 'sdpa_expanded_kv', 'context': 8192, 'batch': 1} ok
+   {'attention': 'sdpa', 'context': 8192, 'batch': 1}: more memory than free VRAM, larger sizes skipped
+   context_scaling {'attention': 'sdpa', 'context': 8192, 'batch': 1} ok
+== F 02:00:30
+   int8 continuation: ' the nature of intelligence and the possibility of creating machines that could think and reason like humans. The first AI systems were created in the 195'
+== B 02:00:38
+   dynamic_vs_static length=128 ok
+   dynamic_vs_static length=256 ok
+   dynamic_vs_static length=512 ok
+   dynamic_vs_static length=1024 ok
+   dynamic_vs_static length=2048 ok
+   dynamic_vs_static length=4096 ok
+== C 02:05:50
+   mha_gqa_mqa prefill context=512 ok
+   mha_gqa_mqa prefill context=1024 ok
+   mha_gqa_mqa prefill context=2048 ok
+   mha_gqa_mqa prefill context=4096 ok
+   mha_gqa_mqa single_token context=512 ok
+   mha_gqa_mqa single_token context=1024 ok
+   mha_gqa_mqa single_token context=2048 ok
+   mha_gqa_mqa single_token context=4096 ok
+== finished 02:05:59

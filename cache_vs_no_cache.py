@@ -48,7 +48,7 @@ def run_no_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
             torch.cuda.synchronize()
             decode_times.append(time.perf_counter() - t0)
             generated = torch.cat([generated, next_id], dim=1)
-    return ttft, decode_times
+    return ttft, decode_times, generated[:, input_ids.shape[1]:]
 
 
 def run_with_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
@@ -63,8 +63,10 @@ def run_with_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
 
     decode_times = []
     next_input = next_id
+    tokens = [next_id]
     with torch.inference_mode():
         for _ in range(num_new_tokens - 1):
+            del outputs  # keep only the KV cache; the last step's logits would count towards the peak
             torch.cuda.synchronize()
             t0 = time.perf_counter()
             outputs = model(next_input, past_key_values=past, use_cache=True)
@@ -72,7 +74,8 @@ def run_with_cache(model, input_ids: torch.Tensor, num_new_tokens: int):
             next_input = outputs.logits[:, -1, :].argmax(dim=-1, keepdim=True)
             torch.cuda.synchronize()
             decode_times.append(time.perf_counter() - t0)
-    return ttft, decode_times
+            tokens.append(next_input)
+    return ttft, decode_times, torch.cat(tokens, dim=1)
 
 
 def benchmark_at_length(model, seq_len: int):
@@ -90,14 +93,14 @@ def benchmark_at_length(model, seq_len: int):
 
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
-        ttft, decode_times = run_no_cache(model, prompt, NUM_NEW_TOKENS)
+        ttft, decode_times, _ = run_no_cache(model, prompt, NUM_NEW_TOKENS)
         no_cache_ttft.append(ttft)
         no_cache_decode.extend(decode_times)
         no_cache_peak.append(torch.cuda.max_memory_allocated())
 
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
-        ttft, decode_times = run_with_cache(model, prompt, NUM_NEW_TOKENS)
+        ttft, decode_times, _ = run_with_cache(model, prompt, NUM_NEW_TOKENS)
         with_cache_ttft.append(ttft)
         with_cache_decode.extend(decode_times)
         with_cache_peak.append(torch.cuda.max_memory_allocated())

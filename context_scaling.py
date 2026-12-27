@@ -30,6 +30,7 @@ def run_with_cache(model, input_ids, num_new_tokens):
         past = outputs.past_key_values
         next_id = outputs.logits[:, -1, :].argmax(dim=-1, keepdim=True)
         for _ in range(num_new_tokens - 1):
+            del outputs  # keep only the KV cache; the last step's logits would count towards the peak
             outputs = model(next_id, past_key_values=past, use_cache=True)
             past = outputs.past_key_values
             next_id = outputs.logits[:, -1, :].argmax(dim=-1, keepdim=True)

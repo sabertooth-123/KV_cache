@@ -1,0 +1,57 @@
+{
+  "cache_vs_no_cache: rows": {
+    "ok": 144,
+    "failed": 0
+  },
+  "cache_vs_no_cache: every configuration has 5 trials": true,
+  "batch_scaling: rows": {
+    "ok": 72,
+    "failed": 0
+  },
+  "batch_scaling: every configuration has 5 trials": true,
+  "context_scaling: rows": {
+    "ok": 96,
+    "failed": 0
+  },
+  "context_scaling: every configuration has 5 trials": true,
+  "dynamic_vs_static: rows": {
+    "ok": 60,
+    "failed": 0
+  },
+  "dynamic_vs_static: every configuration has 5 trials": true,
+  "mha_gqa_mqa: rows": {
+    "ok": 200,
+    "failed": 0
+  },
+  "mha_gqa_mqa: every configuration has 5 trials": true,
+  "statistics match raw trials": {
+    "values": 996,
+    "max_relative_error": 2.2065198779610348e-16,
+    "ok": true
+  },
+  "decode means match per-step timings": true,
+  "Qwen KV tensors match theory": true,
+  "synthetic KV tensors match theory": true,
+  "dynamic and static caches hold the source values": true,
+  "cached and uncached tokens equal": "58 of 60 pairs",
+  "per-token INT8 reduction is 128/68": true,
+  "figures written": [
+    "1_decode_latency.png",
+    "1_decode_latency.svg",
+    "2_decode_speedup.png",
+    "2_decode_speedup.svg",
+    "3_dynamic_vs_static.png",
+    "3_dynamic_vs_static.svg",
+    "4_synthetic_mha_gqa_mqa_memory.png",
+    "4_synthetic_mha_gqa_mqa_memory.svg",
+    "5_synthetic_mha_gqa_mqa_latency.png",
+    "5_synthetic_mha_gqa_mqa_latency.svg",
+    "6_batch_throughput.png",
+    "6_batch_throughput.svg",
+    "7_context_memory.png",
+    "7_context_memory.svg",
+    "8_int8_storage_perplexity.png",
+    "8_int8_storage_perplexity.svg"
+  ],
+  "historical graphs and README unchanged": true
+}

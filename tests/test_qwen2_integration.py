@@ -148,8 +148,14 @@ def test_nothing_from_warm_up_survives_into_measurements(script, sizes, args, tm
     assert len(resets) >= 2
 
 
-@pytest.mark.parametrize("script", [cache_vs_no_cache, diagnose_4096], ids=lambda m: m.__name__)
-def test_no_cache_decoding_releases_the_previous_logits(script, monkeypatch):
+DECODERS = [
+    cache_vs_no_cache.run_no_cache, diagnose_4096.run_no_cache,
+    cache_vs_no_cache.run_with_cache, batch_scaling.run_with_cache, context_scaling.run_with_cache,
+]
+
+
+@pytest.mark.parametrize("decode_fn", DECODERS, ids=lambda f: f"{f.__module__}.{f.__name__}")
+def test_decoding_releases_the_previous_logits(decode_fn, monkeypatch):
     model = Qwen2ForCausalLM(tiny_config()).eval()
     outputs, forward = [], Qwen2ForCausalLM.forward
 
@@ -161,5 +167,27 @@ def test_no_cache_decoding_releases_the_previous_logits(script, monkeypatch):
 
     monkeypatch.setattr(Qwen2ForCausalLM, "forward", checked_forward)
     monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
-    _, decode_times = script.run_no_cache(model, torch.randint(0, VOCAB, (1, 6)), 4)
-    assert len(outputs) == 4 and len(decode_times) == 3
+    result = decode_fn(model, torch.randint(0, VOCAB, (1, 6)), 4)
+    assert len(outputs) == 4
+    if decode_fn is not context_scaling.run_with_cache:  # returns the prefill logits shape, not timings
+        assert len(result[1]) == 3
+
+
+def test_benchmark_decoders_return_the_same_greedy_tokens(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
+    model = Qwen2ForCausalLM(tiny_config()).eval()
+    prompt = torch.randint(0, VOCAB, (2, 6), generator=torch.Generator().manual_seed(0))
+    uncached, cached = (f(model, prompt, 5)[2] for f in (cache_vs_no_cache.run_no_cache, cache_vs_no_cache.run_with_cache))
+    assert uncached.shape == (2, 5) and torch.equal(uncached, cached)
+
+
+def test_attention_can_be_switched_on_a_loaded_model(sdpa_calls):
+    register_expanded_kv_attention()
+    config = tiny_config()
+    config._attn_implementation = NATIVE
+    model = Qwen2ForCausalLM(config).eval()
+    for name, expected in ((NATIVE, (2, True)), (EXPANDED_KV, (14, False)), (NATIVE, (2, True))):
+        sdpa_calls.clear()
+        model.set_attn_implementation(name)
+        decode(model, torch.randint(0, VOCAB, (1, SEQ)), [SEQ])
+        assert sdpa_calls == [expected] * 2

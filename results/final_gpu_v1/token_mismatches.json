@@ -1,0 +1,45 @@
+{
+  "pairs_compared": 60,
+  "mismatches": [
+    {
+      "attention": "sdpa_expanded_kv",
+      "context": 1024,
+      "trial": 2,
+      "first_mismatch_step": 2,
+      "uncached": {
+        "top2_tokens": [
+          5212,
+          330
+        ],
+        "margin": 0.0078125
+      },
+      "cached": {
+        "top2_tokens": [
+          5212,
+          330
+        ],
+        "margin": 0.0
+      }
+    },
+    {
+      "attention": "sdpa",
+      "context": 1024,
+      "trial": 2,
+      "first_mismatch_step": 2,
+      "uncached": {
+        "top2_tokens": [
+          5212,
+          330
+        ],
+        "margin": 0.0
+      },
+      "cached": {
+        "top2_tokens": [
+          5212,
+          330
+        ],
+        "margin": 0.0078125
+      }
+    }
+  ]
+}
